@@ -409,6 +409,12 @@ public final class MentraBluetoothSDK {
         state.sdk
     }
 
+    /// Ghost: the R1 ring as the SDK's R1 controller reports it (battery nil until the ring has sent it).
+    public var ring: (connected: Bool, battery: Int?) {
+        let s = glassesStatus
+        return (s.controllerConnected, s.controllerBatteryLevel >= 0 ? s.controllerBatteryLevel : nil)
+    }
+
     public var scanState: BluetoothScanState {
         state.scan
     }
