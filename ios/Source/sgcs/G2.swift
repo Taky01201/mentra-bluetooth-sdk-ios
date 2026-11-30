@@ -4356,9 +4356,12 @@ class G2: NSObject, SGCManager {
         guard !isDisconnecting else { return false }
         Bridge.log("G2: startScan()")
         if centralManager == nil {
+            // Ghost: a restore identifier = Bluetooth state restoration. When iOS closes the app in the background,
+            // it keeps the glasses' connection and relaunches the app (in the background) on their next message.
             centralManager = CBCentralManager(
                 delegate: self, queue: G2._bluetoothQueue,
-                options: [CBCentralManagerOptionShowPowerAlertKey: 0]
+                options: [CBCentralManagerOptionShowPowerAlertKey: 0,
+                          CBCentralManagerOptionRestoreIdentifierKey: "ghost.g2.central"]
             )
         }
 
@@ -5348,6 +5351,16 @@ func extractMac(from data: Data) -> String? {
 }
 
 extension G2: CBCentralManagerDelegate {
+    /// Ghost: iOS relaunched the app in the background for a Bluetooth event after it had closed it (state
+    /// restoration). The glasses are still connected to iOS; connectKnownPeripherals() picks them up again.
+    nonisolated func centralManager(_: CBCentralManager, willRestoreState dict: [String: Any]) {
+        let restored = (dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral]) ?? []
+        let names = restored.map { "\($0.name ?? "?") (\($0.state.rawValue))" }.joined(separator: ", ")
+        DispatchQueue.main.async {
+            Bridge.log("G2: restored by iOS after a background close: \(names.isEmpty ? "no peripherals" : names)")
+        }
+    }
+
     nonisolated func centralManagerDidUpdateState(_ central: CBCentralManager) {
         let state = central.state
         DispatchQueue.main.async { [weak self] in
